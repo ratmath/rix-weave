@@ -21,7 +21,7 @@ export function notebookManualChunks(id) {
   if (path.includes("/node_modules/@codemirror/") || path.includes("/node_modules/codemirror/")) return "editor-features";
   if (path.includes("/node_modules/markdown-it/") || path.includes("/node_modules/linkify-it/") || path.includes("/node_modules/mdurl/") || path.includes("/node_modules/entities/")) return "markdown";
   if (path.includes("/node_modules/fflate/")) return "archive";
-  if (path.includes("/packages/core/")) return "exact-core";
+  if ((path.includes("/packages/core/") || /\/ratmath\/core\//.test(path) || path.includes("/core/src/"))) return "exact-core";
   if (path.includes("/rix/src/parser/")) return "rix-parser";
   if (path.includes("/rix/src/runtime/") || path.includes("/rix/src/eval/")) return "rix-runtime";
   return undefined;
