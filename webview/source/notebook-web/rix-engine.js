@@ -399,6 +399,21 @@ export function renderStaticDocument(document, runs, inlineRuns, options = {}) {
   return document.content.map((node) => { if (node.type === "markdown") return node.source; if (node.type === "inline") return inlineByStart.get(node.start)?.replacement || ""; if (options.liveCellIndexes?.has(node.value.index) && options.liveCellPlaceholder) { const initial = staticCellReplacement(runs[node.value.index], options.graphicReference || null); return `\n\n<div class="rix-initial-cell" data-rix-initial-cell="${node.value.index}">\n\n${initial}\n\n</div>\n\n<!-- rix-live-cell:${node.value.index} -->\n\n`; } const replacement = staticCellReplacement(runs[node.value.index], options.graphicReference || null); return replacement ? `\n\n${replacement}\n\n` : ""; }).join("");
 }
 
+// The RatMath Shelf (@ratmath/rix-bridge) on demand: a document that never
+// names `.shelf` or the `ratmath-shelf` plugin fetches none of it. One that does
+// imports the bridge, fetches only the libraries it names, and runs with the
+// plugin loaded.
+const SHELF_SOURCE = /\.shelf\b|ratmath-shelf/;
+let shelfBridge = null;
+export function mentionsShelf(source) { return SHELF_SOURCE.test(String(source ?? "")); }
+async function prepareNotebookShelf(engine, source) {
+  if (!engine.pluginCatalog || !mentionsShelf(source)) return false;
+  shelfBridge ??= import("@ratmath/rix-bridge/browser");
+  const { prepareShelf } = await shelfBridge;
+  await prepareShelf(engine.pluginCatalog, source);
+  return /\.shelf\b/.test(source);
+}
+
 export function createRixNotebookEngine(configuration = {}) {
   const ownedRuns = new Set();
   let current = null;
@@ -427,8 +442,9 @@ export function createRixNotebookEngine(configuration = {}) {
       options.signal?.addEventListener("abort", abort, { once: true });
       if (options.signal?.aborted) abort();
       const document = parseNotebookDocument(source);
+      const shelfPlugins = await prepareNotebookShelf(this, source) ? [...new Set([...(options.plugins || this.plugins), "ratmath-shelf"])] : options.plugins;
       let runtime;
-      try { controller.signal.throwIfAborted(); runtime = makeNotebookRuntime(this, options.sliderOverrides || new Map(), { ...options, controller, async: true, captureRuntime: (value) => { runtime = value; } }); }
+      try { controller.signal.throwIfAborted(); runtime = makeNotebookRuntime(this, options.sliderOverrides || new Map(), { ...options, plugins: shelfPlugins, controller, async: true, captureRuntime: (value) => { runtime = value; } }); }
       catch (error) { options.signal?.removeEventListener("abort", abort); if (runtime) await disposeNotebookRun({ runtime }); throw error; }
       const run = { document, cells: document.cells, inlineRuns: [], runs: new Array(document.cells.length), outputStatements: [], sliders: runtime.sliders, runtime };
       ownedRuns.add(run); run.release = () => ownedRuns.delete(run);

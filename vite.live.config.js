@@ -17,7 +17,6 @@ export default defineConfig({
       "@ratmath/core",
     ],
     alias: {
-      "@ratmath/core": fileURLToPath(new URL("../packages/core/index.js", import.meta.url)),
       "node:fs": fileURLToPath(new URL("./docshell/src/browser/node-only.js", import.meta.url)),
       "node:module": fileURLToPath(new URL("./docshell/src/browser/node-only.js", import.meta.url)),
       "node:path": fileURLToPath(new URL("./docshell/src/browser/node-only.js", import.meta.url)),
